@@ -5,7 +5,7 @@ The site sends these automatically from the Padel Culture WhatsApp Business numb
 | When | Who gets it | Template |
 |---|---|---|
 | A player books a spot | The player | `pc_booking_confirmed` |
-| A player removes themselves (allowed until 5 hours before the game) | The player | `pc_booking_cancelled` |
+| A player removes themselves | The player | `pc_booking_cancelled` |
 | A player removes themselves | You (the alert number) | `pc_owner_cancel_alert` |
 | An organiser removes a player in /admin/players | The player | `pc_booking_removed` |
 
@@ -32,7 +32,7 @@ Note: when you connect, other linked devices (WhatsApp Web, laptop) get logged o
 In the 360dialog hub open your number → **Templates** → Create (or use Meta's WhatsApp Manager → Message templates). Category **Utility**, language **English** (`en`). Use these names exactly. Variables are `{{1}}`, `{{2}}` and so on, in this order.
 
 **pc_booking_confirmed**
-> Hi {{1}}, your spot is booked for {{2}} on {{3}} at {{4}}. Fee: ₹{{5}}, payable at the court. Can't make it? Remove yourself on padelculture.in at least 5 hours before the game.
+> Hi {{1}}, your slot has been confirmed for {{2}} on {{3}} at {{4}}. Fee: ₹{{5}}, payable at the court.
 
 Sample values: Aditya · Thursday Night Americano · Thu, 3 Dec, 9:30 pm · Skyball Club, Pitampura · 1,000
 
@@ -59,16 +59,11 @@ Approval usually takes from a few minutes to a day.
 
 Cancellation alerts go to 8800571228. To change that, add `WA_ALERT_TO` (e.g. `919876543210`; it can't be 8368715913 itself).
 
-## 4. Publish the new Firestore rules
-
-Copy `firestore.rules` into Firebase console → Firestore → Rules → **Publish**. The new rules stop players from deleting their own booking directly. Removal then always goes through the website's 5-hour check. Publish only after `FIREBASE_SERVICE_ACCOUNT` is set in Vercel (step 3.4), or players won't be able to remove themselves at all.
-
 ## How it works (code)
 
 - `api/_lib/wa.js`: sends template messages through 360dialog (`D360_API_KEY`), or directly through Meta if `WA_TOKEN` + `WA_PHONE_NUMBER_ID` are set instead
-- `api/cancel.js`: self-removal with the 5-hour cutoff, then the player message and owner alert
+- `api/cancel.js`: self-removal, then the player message and owner alert
 - `api/booking-notify.js`: the booking confirmation (once per booking) and the "removed by host" message (organisers only)
-- To change the cutoff, edit `CUTOFF_HOURS` in `api/cancel.js` and `CUTOFF_MS` in `src/pages/index.astro`.
 
 ## 5. Test it
 

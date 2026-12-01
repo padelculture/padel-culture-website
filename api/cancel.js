@@ -1,10 +1,9 @@
-// A player removes themselves from a game. Allowed until 5 hours before the start.
+// A player removes themselves from a game (any time before it starts).
 // POST { gameId } with Authorization: Bearer <Firebase ID token>.
 // Frees the spot, sends the player a WhatsApp confirmation and alerts the owner.
 import { send, readBody, userFromRequest, gameInfo, DOCS, fsCall, plain } from './_lib/pay.js';
 import { TEMPLATES, sendTemplate, alertOwner, whenText, playerInfo } from './_lib/wa.js';
 
-export const CUTOFF_HOURS = 5;
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return send(res, 405, { error: 'POST only' });
@@ -16,9 +15,7 @@ export default async function handler(req, res) {
     if (!gameId || typeof gameId !== 'string') return send(res, 400, { error: 'Which game?' });
     const game = await gameInfo(req, gameId);
     if (!game) return send(res, 404, { error: 'Game not found.' });
-    if (Date.parse(game.start) - Date.now() < CUTOFF_HOURS * 3600e3) {
-      return send(res, 409, { error: `Removal closes ${CUTOFF_HOURS} hours before the game. Message the host on WhatsApp.`, closed: true });
-    }
+    if (Date.parse(game.start) < Date.now()) return send(res, 409, { error: 'This game has already started.', closed: true });
 
     const bookingId = `${gameId}__${user.uid}`;
     let left = null;

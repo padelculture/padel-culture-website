@@ -154,7 +154,7 @@ function to12(t) { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t).trim()); if (!
                       <button type="button" class="btn btn-ghost b-wait" data-id={g.id} data-href={waitHref(g)} hidden={!full}>Join waitlist</button>
                     </>
                   )}
-                  <span class="booked-note" hidden>Spot reserved · payment pending</span>
+                  <span class="booked-note" hidden>Your slot has been confirmed ✓</span>
                   <button type="button" class="btn btn-solid b-pay" data-id={g.id} data-price={advance} hidden>Pay ₹{inr(advance)} to confirm</button>
                   <span class="wait-note" hidden></span>
                   <button type="button" class="linkbtn b-unwait" data-id={g.id} hidden>Leave waitlist</button>
@@ -163,7 +163,7 @@ function to12(t) { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t).trim()); if (!
                 <div class="confirm" hidden>
                   <div class="confirm-text">
                     <strong>Confirm your spot · ₹{g.data.price.toLocaleString('en-IN')}</strong>
-                    <p class="c-host">You pay at the court. Can't make it? Remove yourself here up to 5 hours before the game.</p>
+                    <p class="c-host">You pay at the court.</p>
                     <p class="c-pay" hidden>{balance > 0 ? `Pay ₹${inr(advance)} now to confirm your spot. The rest, ₹${inr(balance)}, is paid at the court.` : 'Pay securely with UPI, card or netbanking. Your spot is confirmed as soon as the payment goes through.'} If you can't make it, tell us 24 hours before and it carries over to your next game.</p>
                     <p class="err" hidden></p>
                   </div>
@@ -172,7 +172,7 @@ function to12(t) { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t).trim()); if (!
                     <button type="button" class="btn btn-solid b-confirm" data-id={g.id}>Confirm booking</button>
                   </div>
                 </div>
-                <p class="booked-sub" hidden>You pay at the court. Can't make it? Remove yourself here up to 5 hours before the game.</p>
+                <p class="booked-sub" hidden>You pay at the court. See you there!</p>
                 <p class="pay-err err" hidden></p>
                 {balance > 0 && <p class="book-terms" hidden>Can't make it? Just let us know and your ₹{inr(advance)} carries over to your next game. Emergencies happen, so this works for up to 2 cancellations.</p>}
               </li>
@@ -425,7 +425,6 @@ function to12(t) { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t).trim()); if (!
     });
     if (rows.length && !shown) $('board-empty').hidden = false;
 
-    const CUTOFF_MS = 5 * 3600e3;   // players can remove themselves until 5 hours before the game
     const booked = {};   // gameId -> online bookings (live)
     const mine = new Set();
     const paidSet = new Set();   // my bookings that are confirmed (advance or full fee paid)
@@ -463,7 +462,7 @@ function to12(t) { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t).trim()); if (!
         const isPaid = paidSet.has(id);
         const bal = +r.dataset.balance || 0;
         const fullyPaid = fullPaid.has(id);
-        if (note) { note.hidden = !isMine; note.textContent = !isPaid ? 'Spot reserved · payment pending' : (fullyPaid || !bal) ? 'Spot confirmed · paid ✓' : `Spot confirmed ✓ · ₹${bal.toLocaleString('en-IN')} at the court`; }
+        if (note) { note.hidden = !isMine; note.textContent = !isPaid ? (PAY ? 'Spot reserved · payment pending' : 'Your slot has been confirmed ✓') : (fullyPaid || !bal) ? 'Spot confirmed · paid ✓' : `Spot confirmed ✓ · ₹${bal.toLocaleString('en-IN')} at the court`; }
         const sub = r.querySelector('.booked-sub');
         if (sub) {
           sub.hidden = !isMine || isPaid;
@@ -476,8 +475,6 @@ function to12(t) { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t).trim()); if (!
         const leave = r.querySelector('.b-leave');
         if (leave) {
           leave.hidden = !isMine || isPaid;
-          const closed = Date.parse(r.dataset.start) - Date.now() < CUTOFF_MS;
-          if (isMine && closed) { leave.disabled = true; leave.dataset.confirming = ''; leave.textContent = 'Removal closed (under 5 hours to go). Message the host'; }
           if (!isMine) { leave.dataset.confirming = ''; leave.disabled = false; leave.textContent = 'Remove me from this game'; }
         }
         if (add) {
@@ -689,8 +686,6 @@ function to12(t) { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t).trim()); if (!
           b.disabled = true;
           b.textContent = 'Removing…';
           try {
-            const start = Date.parse(b.closest('.fixture').dataset.start);
-            if (start - Date.now() < CUTOFF_MS) throw Object.assign(new Error('closed'), { closed: true });
             const token = await me.getIdToken();
             const r = await fetch('/api/cancel', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ gameId: b.dataset.id }) });
             const j = await r.json().catch(() => ({}));
