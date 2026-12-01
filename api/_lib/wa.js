@@ -2,7 +2,7 @@
 // Vercel env vars needed:
 //   WA_TOKEN            permanent access token (Meta Business → System users → Generate token, permission whatsapp_business_messaging)
 //   WA_PHONE_NUMBER_ID  the "Phone number ID" shown in WhatsApp Manager → API setup (not the phone number itself)
-//   WA_ALERT_TO         number(s) that get the "player removed themselves" alert, e.g. 919876543210 (comma-separate several).
+//   WA_ALERT_TO         optional, defaults to 918800571228 (owner's personal number). Number(s) that get the "player removed themselves" alert, e.g. 919876543210 (comma-separate several).
 //                       Must not be the business number itself: WhatsApp can't message its own number.
 //   WA_LANG             optional, template language code (default "en")
 // Every message is a pre-approved template. The four templates and their exact text are in WHATSAPP-SETUP.md.
@@ -53,7 +53,7 @@ export async function sendTemplate(to, template, params) {
 }
 
 export async function alertOwner(params) {
-  const list = String(process.env.WA_ALERT_TO || '').split(',').map((s) => s.trim()).filter(Boolean);
+  const list = String(process.env.WA_ALERT_TO || '918800571228').split(',').map((s) => s.trim()).filter(Boolean);
   return Promise.all(list.map((to) => sendTemplate(to, TEMPLATES.alert, params)));
 }
 

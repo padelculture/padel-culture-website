@@ -47,11 +47,11 @@ Approval usually takes from a few minutes to a day.
 
 ## 3. Add the settings in Vercel
 
-Vercel → padel-culture-website → Settings → Environment Variables (Production), then **Redeploy**:
+Vercel → padel-culture-website → Settings → Environment Variables (Production), add these two, then **Redeploy**:
 
 - `WA_TOKEN`: the token from step 1.5
 - `WA_PHONE_NUMBER_ID`: the ID from step 1.4
-- `WA_ALERT_TO`: the number that should get cancellation alerts, with the country code and no `+`, e.g. `919876543210`. Comma-separate several. **This can't be 8368715913 itself**, because WhatsApp can't message its own number.
+- `WA_ALERT_TO` (optional): cancellation alerts already go to 8800571228. Set this only to change that number. Use the country code and no `+`, e.g. `919876543210`, and comma-separate several numbers. It can't be 8368715913 itself.
 - `FIREBASE_SERVICE_ACCOUNT`: should already be there from the payments setup.
 
 ## 4. Publish the new Firestore rules
