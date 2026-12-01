@@ -163,7 +163,7 @@ function to12(t) { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t).trim()); if (!
                 <div class="confirm" hidden>
                   <div class="confirm-text">
                     <strong>Confirm your spot · ₹{g.data.price.toLocaleString('en-IN')}</strong>
-                    <p class="c-host">Your spot will be confirmed once you pay. The host will message you on WhatsApp with the payment details.</p>
+                    <p class="c-host">You pay at the court. Can't make it? Remove yourself here up to 5 hours before the game.</p>
                     <p class="c-pay" hidden>{balance > 0 ? `Pay ₹${inr(advance)} now to confirm your spot. The rest, ₹${inr(balance)}, is paid at the court.` : 'Pay securely with UPI, card or netbanking. Your spot is confirmed as soon as the payment goes through.'} If you can't make it, tell us 24 hours before and it carries over to your next game.</p>
                     <p class="err" hidden></p>
                   </div>
@@ -172,7 +172,7 @@ function to12(t) { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t).trim()); if (!
                     <button type="button" class="btn btn-solid b-confirm" data-id={g.id}>Confirm booking</button>
                   </div>
                 </div>
-                <p class="booked-sub" hidden>Your spot will be confirmed once you pay. The host will message you on WhatsApp with the payment details.</p>
+                <p class="booked-sub" hidden>You pay at the court. Can't make it? Remove yourself here up to 5 hours before the game.</p>
                 <p class="pay-err err" hidden></p>
                 {balance > 0 && <p class="book-terms" hidden>Can't make it? Just let us know and your ₹{inr(advance)} carries over to your next game. Emergencies happen, so this works for up to 2 cancellations.</p>}
               </li>
@@ -425,6 +425,7 @@ function to12(t) { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t).trim()); if (!
     });
     if (rows.length && !shown) $('board-empty').hidden = false;
 
+    const CUTOFF_MS = 5 * 3600e3;   // players can remove themselves until 5 hours before the game
     const booked = {};   // gameId -> online bookings (live)
     const mine = new Set();
     const paidSet = new Set();   // my bookings that are confirmed (advance or full fee paid)
@@ -475,6 +476,8 @@ function to12(t) { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t).trim()); if (!
         const leave = r.querySelector('.b-leave');
         if (leave) {
           leave.hidden = !isMine || isPaid;
+          const closed = Date.parse(r.dataset.start) - Date.now() < CUTOFF_MS;
+          if (isMine && closed) { leave.disabled = true; leave.dataset.confirming = ''; leave.textContent = 'Removal closed (under 5 hours to go). Message the host'; }
           if (!isMine) { leave.dataset.confirming = ''; leave.disabled = false; leave.textContent = 'Remove me from this game'; }
         }
         if (add) {
@@ -517,6 +520,7 @@ function to12(t) { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t).trim()); if (!
         confirming = null;
         waitlist = waitlist.filter((w) => !(w.gameId === id && w.uid === me.uid));
         fbm.leaveWaitlist(me.uid, id).catch(() => {});
+        if (!PAY) api('/api/booking-notify', { event: 'booked', gameId: id }).catch((e) => console.warn('WhatsApp confirmation not sent', e));
         if (PAY) { b.disabled = false; b.textContent = `Book & pay ₹${Number(row.dataset.advance).toLocaleString('en-IN')}`; paint(); startPay(id, row); return; }
       } catch (e) {
         console.error(e);
@@ -685,15 +689,22 @@ function to12(t) { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t).trim()); if (!
           b.disabled = true;
           b.textContent = 'Removing…';
           try {
-            await fb.cancelBooking(me, b.dataset.id);
+            const start = Date.parse(b.closest('.fixture').dataset.start);
+            if (start - Date.now() < CUTOFF_MS) throw Object.assign(new Error('closed'), { closed: true });
+            const token = await me.getIdToken();
+            const r = await fetch('/api/cancel', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ gameId: b.dataset.id }) });
+            const j = await r.json().catch(() => ({}));
+            if (r.status === 503 && j.notConfigured) await fb.cancelBooking(me, b.dataset.id);
+            else if (!r.ok) throw Object.assign(new Error(j.error || 'Could not remove'), { closed: j.closed, msg: j.error });
             mine.delete(b.dataset.id);
             booked[b.dataset.id] = Math.max(0, (booked[b.dataset.id] || 1) - 1);
             paint();
           } catch (e) {
             console.error(e);
-            b.disabled = false;
             b.dataset.confirming = '';
-            b.textContent = 'Couldn\'t remove you. Try again';
+            if (e.closed) { paint(); return; }
+            b.disabled = false;
+            b.textContent = e.msg || 'Couldn\'t remove you. Try again';
           }
         }));
         try { waitlist = await fb.listWaitlist(); } catch (e) { console.error(e); }

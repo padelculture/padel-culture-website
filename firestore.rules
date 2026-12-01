@@ -73,11 +73,8 @@ service cloud.firestore {
           (request.resource.data.booked == resource.data.booked + 1
             && request.resource.data.booked <= request.resource.data.spots
             && !exists(bookingPath(gid)) && existsAfter(bookingPath(gid)))
-          ||
-          // cancelling a spot
-          (request.resource.data.booked == resource.data.booked - 1
-            && exists(bookingPath(gid)) && !existsAfter(bookingPath(gid)))
         );
+      // Players remove themselves through /api/cancel (5-hour cutoff), which uses the server key.
       allow create, update, delete: if isAdmin();
     }
 
@@ -94,10 +91,7 @@ service cloud.firestore {
         && getAfter(gamePath(request.resource.data.gameId)).data.booked
            == (exists(gamePath(request.resource.data.gameId))
                ? get(gamePath(request.resource.data.gameId)).data.booked : 0) + 1;
-      allow delete: if signedIn()
-        && resource.data.uid == request.auth.uid
-        && getAfter(gamePath(resource.data.gameId)).data.booked
-           == get(gamePath(resource.data.gameId)).data.booked - 1;
+      // No self-delete: players remove themselves through /api/cancel, which enforces the 5-hour cutoff.
       allow update, delete: if isAdmin();
     }
 

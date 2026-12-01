@@ -35,7 +35,7 @@ export async function userFromRequest(req) {
   });
   if (!r.ok) return null;
   const u = (await r.json()).users?.[0];
-  return u ? { uid: u.localId, phone: u.phoneNumber || '' } : null;
+  return u ? { uid: u.localId, phone: u.phoneNumber || '', email: u.email || '', emailVerified: Boolean(u.emailVerified) } : null;
 }
 
 // Service-account access token for Firestore (server writes bypass the client rules).
@@ -107,8 +107,8 @@ export async function gameInfo(req, gameId) {
 }
 
 // ---------- Paid-only booking: the spot is created by the server after payment ----------
-const DOCS = `projects/${PROJECT}/databases/(default)/documents`;
-async function fsCall(path, body) {
+export const DOCS = `projects/${PROJECT}/databases/(default)/documents`;
+export async function fsCall(path, body) {
   const r = await fetch(`https://firestore.googleapis.com/v1/${path}`, {
     method: body ? 'POST' : 'GET', headers: { Authorization: `Bearer ${await adminToken()}`, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined,
   });
@@ -116,7 +116,7 @@ async function fsCall(path, body) {
   if (!r.ok && r.status !== 404) throw new Error(j?.error?.message || `Firestore ${r.status}`);
   return r.status === 404 ? null : j;
 }
-const plain = (doc) => doc ? Object.fromEntries(Object.entries(doc.fields || {}).map(([k, v]) => [k, val(v)])) : null;
+export const plain = (doc) => doc ? Object.fromEntries(Object.entries(doc.fields || {}).map(([k, v]) => [k, val(v)])) : null;
 
 export async function gameCounts(gameId) {
   return plain(await fsCall(`${DOCS}/games/${encodeURIComponent(gameId)}`)) || { booked: 0 };
