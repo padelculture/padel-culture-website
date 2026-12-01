@@ -33,15 +33,6 @@ function waitHref(g: (typeof games)[number]) {
   const msg = `Hi Padel Culture! Please add me to the waitlist for "${g.data.title}" on ${fmt(g.data.date, { weekday: 'long', day: 'numeric', month: 'long' })} at ${g.data.venue}.`;
   return `${waBase}?text=${encodeURIComponent(msg)}`;
 }
-function hostMsgHref(g: (typeof games)[number], kind: 'booked' | 'cancelled') {
-  if (!waBase) return '';
-  const when = fmt(g.data.date, { weekday: 'long', day: 'numeric', month: 'long' });
-  const time = fmt(g.data.date, { hour: 'numeric', minute: '2-digit', hour12: true }).toLowerCase();
-  const msg = kind === 'booked'
-    ? `Hi Padel Culture! I've booked a spot in "${g.data.title}" on ${when}, ${time} at ${g.data.venue}. See you there!`
-    : `Hi Padel Culture! I've removed myself from "${g.data.title}" on ${when}, ${time} at ${g.data.venue}. Sorry, I can't make it.`;
-  return `${waBase}?text=${encodeURIComponent(msg)}`;
-}
 const joinHref = site.whatsappGroupLink || (waBase ? `${waBase}?text=${encodeURIComponent('Hi! Please add me to the Padel Culture community.')}` : site.instagram);
 
 const jsonld = [
@@ -127,7 +118,7 @@ function to12(t) { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t).trim()); if (!
             const balance = g.data.price - advance;
             const inr = (n: number) => n.toLocaleString('en-IN');
             return (
-              <li class:list={['fixture', { full }]} id={`game-${g.id}`} data-start={g.data.date.toISOString()} data-id={g.id} data-spots={g.data.spots} data-reserved={g.data.reserved || 0} data-closed={g.data.status === 'full' ? '1' : ''} data-advance={advance} data-balance={balance} data-wa-booked={hostMsgHref(g, 'booked')} data-wa-cancelled={hostMsgHref(g, 'cancelled')}>
+              <li class:list={['fixture', { full }]} id={`game-${g.id}`} data-start={g.data.date.toISOString()} data-id={g.id} data-spots={g.data.spots} data-reserved={g.data.reserved || 0} data-closed={g.data.status === 'full' ? '1' : ''} data-advance={advance} data-balance={balance}>
                 <div class="when">
                   <span class="dow">{fmt(g.data.date, { weekday: 'short' })}</span>
                   <span class="day">{fmt(g.data.date, { day: 'numeric' })}</span>
@@ -169,14 +160,10 @@ function to12(t) { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t).trim()); if (!
                   <button type="button" class="linkbtn b-unwait" data-id={g.id} hidden>Leave waitlist</button>
                   <button type="button" class="linkbtn b-leave" data-id={g.id} hidden>Remove me from this game</button>
                 </div>
-                <div class="wa-step" hidden>
-                  <p class="wa-text"></p>
-                  <a class="btn btn-solid b-wa" href="#" target="_blank" rel="noopener">Send on WhatsApp</a>
-                </div>
                 <div class="confirm" hidden>
                   <div class="confirm-text">
                     <strong>Confirm your spot · ₹{g.data.price.toLocaleString('en-IN')}</strong>
-                    <p class="c-host">After booking, tap the WhatsApp button to send it to the host. You pay at the court. Can't make it? Remove yourself here up to 5 hours before the game.</p>
+                    <p class="c-host">You pay at the court. Can't make it? Remove yourself here up to 5 hours before the game.</p>
                     <p class="c-pay" hidden>{balance > 0 ? `Pay ₹${inr(advance)} now to confirm your spot. The rest, ₹${inr(balance)}, is paid at the court.` : 'Pay securely with UPI, card or netbanking. Your spot is confirmed as soon as the payment goes through.'} If you can't make it, tell us 24 hours before and it carries over to your next game.</p>
                     <p class="err" hidden></p>
                   </div>
@@ -185,7 +172,7 @@ function to12(t) { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t).trim()); if (!
                     <button type="button" class="btn btn-solid b-confirm" data-id={g.id}>Confirm booking</button>
                   </div>
                 </div>
-                <p class="booked-sub" hidden>After booking, tap the WhatsApp button to send it to the host. You pay at the court. Can't make it? Remove yourself here up to 5 hours before the game.</p>
+                <p class="booked-sub" hidden>You pay at the court. Can't make it? Remove yourself here up to 5 hours before the game.</p>
                 <p class="pay-err err" hidden></p>
                 {balance > 0 && <p class="book-terms" hidden>Can't make it? Just let us know and your ₹{inr(advance)} carries over to your next game. Emergencies happen, so this works for up to 2 cancellations.</p>}
               </li>
@@ -438,7 +425,6 @@ function to12(t) { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t).trim()); if (!
     });
     if (rows.length && !shown) $('board-empty').hidden = false;
 
-    const waPending = {};   // gameId -> 'booked' | 'cancelled': ask the player to send the host a WhatsApp
     const CUTOFF_MS = 5 * 3600e3;   // players can remove themselves until 5 hours before the game
     const booked = {};   // gameId -> online bookings (live)
     const mine = new Set();
@@ -487,20 +473,6 @@ function to12(t) { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t).trim()); if (!
         if (pay) pay.hidden = !(PAY && isMine && !isPaid);
         const box = r.querySelector('.confirm');
         if (box) box.hidden = !(confirming === id && !isMine && !full);
-        const step = r.querySelector('.wa-step');
-        const kind = waPending[id];
-        const waLink = kind ? r.dataset[kind === 'booked' ? 'waBooked' : 'waCancelled'] : '';
-        if (step) {
-          step.hidden = !waLink;
-          if (waLink) {
-            step.querySelector('.wa-text').textContent = kind === 'booked'
-              ? 'Last step: send your booking to the host on WhatsApp so they know you\'re coming.'
-              : 'You\'re removed. Please let the host know on WhatsApp so they can offer your spot.';
-            const a = step.querySelector('.b-wa');
-            a.href = waLink;
-            a.textContent = kind === 'booked' ? 'Send booking on WhatsApp' : 'Tell the host on WhatsApp';
-          }
-        }
         const leave = r.querySelector('.b-leave');
         if (leave) {
           leave.hidden = !isMine || isPaid;
@@ -532,10 +504,6 @@ function to12(t) { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t).trim()); if (!
       confirming = b.dataset.id;
       paint();
     }));
-    document.querySelectorAll('.b-wa').forEach((a) => a.addEventListener('click', () => {
-      const id = a.closest('.fixture').dataset.id;
-      setTimeout(() => { delete waPending[id]; paint(); }, 800);
-    }));
     document.querySelectorAll('.b-back').forEach((b) => b.addEventListener('click', () => { confirming = null; paint(); }));
     document.querySelectorAll('.b-confirm').forEach((b) => b.addEventListener('click', async () => {
       const id = b.dataset.id;
@@ -552,7 +520,6 @@ function to12(t) { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t).trim()); if (!
         confirming = null;
         waitlist = waitlist.filter((w) => !(w.gameId === id && w.uid === me.uid));
         fbm.leaveWaitlist(me.uid, id).catch(() => {});
-        if (!PAY) waPending[id] = 'booked';
         if (!PAY) api('/api/booking-notify', { event: 'booked', gameId: id }).catch((e) => console.warn('WhatsApp confirmation not sent', e));
         if (PAY) { b.disabled = false; b.textContent = `Book & pay ₹${Number(row.dataset.advance).toLocaleString('en-IN')}`; paint(); startPay(id, row); return; }
       } catch (e) {
@@ -730,7 +697,6 @@ function to12(t) { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t).trim()); if (!
             if (r.status === 503 && j.notConfigured) await fb.cancelBooking(me, b.dataset.id);
             else if (!r.ok) throw Object.assign(new Error(j.error || 'Could not remove'), { closed: j.closed, msg: j.error });
             mine.delete(b.dataset.id);
-            waPending[b.dataset.id] = 'cancelled';
             booked[b.dataset.id] = Math.max(0, (booked[b.dataset.id] || 1) - 1);
             paint();
           } catch (e) {
@@ -867,9 +833,6 @@ function to12(t) { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t).trim()); if (!
   .confirm .err, .pay-err { color: #9B2C1F; font-size: 0.88rem; }
   .b-back { background: none; border: 0; padding: 0; font: inherit; font-size: 0.85rem; color: var(--sage); text-decoration: underline; cursor: pointer; }
   .booked-sub { grid-column: 1 / -1; margin: 0; padding: 0.8rem 1.1rem; font-size: 0.88rem; line-height: 1.55; color: var(--mist); background: #fff; border: 1px solid var(--line); border-left: 3px solid var(--sage); border-radius: 10px; }
-  .wa-step { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; padding: 0.8rem 1.1rem; background: #f3f8ef; border: 1px solid var(--line); border-left: 3px solid #25d366; border-radius: 10px; }
-  .wa-step[hidden] { display: none; }
-  .wa-step .wa-text { margin: 0; flex: 1 1 14rem; font-size: 0.88rem; line-height: 1.5; color: var(--ink, inherit); }
   .booked-note { font-size: 0.78rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--sage); }
   .board-empty { padding-block: 2rem; color: var(--mist); }
   .board-empty a { color: var(--sage); }

@@ -373,23 +373,6 @@ const sheets = Object.values(import.meta.glob('../../data/scoresheets/*.json', {
       const num = waNum(p.phone);
       return num ? `https://wa.me/${num}?text=${encodeURIComponent(waMessage(b, g))}` : '#';
     }
-    // Free route: open WhatsApp with a ready-written removal message to the player.
-    function tellRemoved(b) {
-      const g = gameById(b.gameId) || { title: 'the game', when: '' };
-      const p = players.find((x) => x.id === b.uid) || {};
-      const num = waNum(p.phone);
-      const first = String(p.name || b.name || '').split(/\s+/)[0] || 'there';
-      const msg = `Hi ${first}, you've been removed from "${g.title}"${g.when ? ` on ${g.when}` : ''}. Message us here if you have any questions. – Padel Culture`;
-      $('t-note').innerHTML = '';
-      $('t-note').append(`${b.name} removed. The spot is free again. `);
-      if (num) {
-        const a = document.createElement('a');
-        a.href = `https://wa.me/${num}?text=${encodeURIComponent(msg)}`; a.target = '_blank'; a.rel = 'noopener';
-        a.textContent = `Tell ${first} on WhatsApp →`;
-        $('t-note').append(a);
-      }
-      $('t-note').hidden = false;
-    }
     const gameById = (id) => JSON.parse($('games-data').textContent).find((g) => g.id === id);
     const rerender = () => renderBookings(allBookings, allWaitlist);
 
@@ -449,9 +432,8 @@ const sheets = Object.values(import.meta.glob('../../data/scoresheets/*.json', {
             const token = await fb.currentUser().getIdToken();
             const r = await fetch('/api/booking-notify', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ event: 'removed', gameId: b.gameId, uid: b.uid }) });
             const j = await r.json().catch(() => ({}));
-            if (j.ok) note(`${b.name} removed and told on WhatsApp. The spot is free again.`);
-            else tellRemoved(b);
-          } catch (e) { console.warn(e); tellRemoved(b); }
+            note(j.ok ? `${b.name} removed and told on WhatsApp. The spot is free again.` : `${b.name} removed. The spot is free again. (WhatsApp message not sent${j.skipped ? ': WhatsApp not set up yet' : ''})`);
+          } catch (e) { console.warn(e); }
         } else if (act === 'csv') {
           const g = gameById(t.dataset.game);
           const byUid = Object.fromEntries(players.map((p) => [p.id, p]));

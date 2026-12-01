@@ -1,9 +1,5 @@
 # WhatsApp booking messages: setup
 
-**Currently live: the free route.** After booking or removing themselves, players get a "Send on WhatsApp" button that opens WhatsApp with a ready-written message to 8368715913. They tap Send and you see it in the WhatsApp Business app. In /admin/players, removing a player shows a "Tell <name> on WhatsApp" link with a ready-written message. No WhatsApp API or monthly fee is involved.
-
-Everything below is the optional automatic route, which needs a paid WhatsApp API. The code is already in place and stays switched off until its key is added in Vercel.
-
 The site sends these automatically from the Padel Culture WhatsApp Business number:
 
 | When | Who gets it | Template |
